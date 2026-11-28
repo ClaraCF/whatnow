@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use clap::{Parser, Subcommand};
 
-use crate::domain::checklist::ChecklistId;
-use crate::domain::task::TaskId;
+use crate::core::checklist::ChecklistId;
+use crate::core::task::{Priority, TaskId};
 
 use super::help;
 
@@ -11,11 +11,11 @@ use super::help;
 #[command(propagate_version = true)]
 pub struct Cli {
     #[command(subcommand)]
-    command: Command,
+    pub command: Command,
 }
 
-#[derive(Subcommand)]
-enum Command {
+#[derive(Subcommand, Debug)]
+pub enum Command {
     #[command(about = help::checklist::ABOUT, long_about = help::checklist::LONG_ABOUT)]
     Checklist {
         #[command(subcommand)]
@@ -29,9 +29,9 @@ enum Command {
     },
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 #[command(about = help::checklist::ABOUT, long_about = help::checklist::LONG_ABOUT)]
-enum ChecklistSubcommand {
+pub enum ChecklistSubcommand {
     #[command(
         about = help::checklist::create::ABOUT,
         long_about = help::checklist::create::LONG_ABOUT,
@@ -57,7 +57,7 @@ enum ChecklistSubcommand {
     )]
     Rename {
         #[arg(short, long)]
-        id: ChecklistId,
+        checklist_id: ChecklistId,
         new_name: String,
     },
 
@@ -69,13 +69,13 @@ enum ChecklistSubcommand {
     )]
     Delete {
         #[arg(short, long)]
-        id: ChecklistId,
+        checklist_id: ChecklistId,
     },
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 #[command(about = help::task::ABOUT, long_about = help::task::LONG_ABOUT)]
-enum TaskSubcommand {
+pub enum TaskSubcommand {
     #[command(
         about = help::task::add::ABOUT,
         long_about = help::task::add::LONG_ABOUT,
@@ -90,7 +90,7 @@ enum TaskSubcommand {
         description: String,
 
         #[arg(short, long)]
-        priority: Option<i32>,
+        priority: Option<Priority>,
 
         #[arg(short = 'D', long, value_parser = parse_date)]
         deadline: Option<NaiveDate>,
@@ -125,7 +125,7 @@ enum TaskSubcommand {
         description: Option<String>,
 
         #[arg(short, long)]
-        priority: Option<i32>,
+        priority: Option<Priority>,
 
         #[arg(short = 'D', long, value_parser = parse_date)]
         deadline: Option<NaiveDate>,

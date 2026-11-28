@@ -28,8 +28,13 @@ pub fn list_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
+// TODO: Write Windows implementation of get_config_home()
 #[cfg(windows)]
-fn get_config_home() -> Option<PathBuf> {}
+pub fn get_config_home() -> Option<PathBuf> {}
+
+// TODO: Write Windows implementation of get_data_home()
+#[cfg(windows)]
+pub fn get_data_home() -> Option<PathBuf> {}
 
 #[cfg(unix)]
 pub fn get_config_home() -> Option<PathBuf> {

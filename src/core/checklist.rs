@@ -4,7 +4,7 @@ use std::{
     fs, path::{Path, PathBuf},
 };
 use tabled::{
-    Table,
+    Table, Tabled,
     settings::{
         Alignment, Color, Modify, Panel, Style,
         object::Rows,
@@ -12,22 +12,26 @@ use tabled::{
     },
 };
 
-use crate::domain::task::TaskId;
+use crate::core::task::TaskId;
 
 use super::task::Task;
 
 pub type ChecklistId = u32;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Tabled)]
 pub struct Checklist {
+    #[serde(skip)]
     id: ChecklistId,
+
     name: String,
+
+    #[tabled(skip)]
     tasks: Vec<Task>,
 }
 
 #[derive(Debug, Clone)]
 pub struct UpdateChecklist {
-    pub name: String,
+    pub name: Option<String>,
 }
 
 impl Checklist {
@@ -90,6 +94,11 @@ impl Checklist {
     pub fn task_by_id(&self, id: TaskId) -> Option<&Task> {
         self.tasks.iter().find(|&task| task.id() == id)
     }
+
+    /// Returns a mutable task by ID
+    pub fn task_by_id_mut(&mut self, id: TaskId) -> Option<&mut Task> {
+        self.tasks.iter_mut().find(|task| task.id() == id)
+    }
 }
 
 // Setters
@@ -102,6 +111,13 @@ impl Checklist {
     /// Sets the name of the checklist
     pub fn set_name(&mut self, name: &str) {
         self.name = String::from(name);
+    }
+
+    /// Updates the whole checklist from a command object
+    pub fn update(&mut self, patch: UpdateChecklist) {
+        if let Some(name) = patch.name {
+            self.set_name(&name);
+        }
     }
 }
 
@@ -175,3 +191,9 @@ impl Checklist {
         println!("{}", table);
     }
 }
+
+
+
+
+
+

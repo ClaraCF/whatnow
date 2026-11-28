@@ -1,8 +1,8 @@
-use std::ops::Complete;
-
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use tabled::{Tabled, derive::display};
+
+use crate::core::error::WhatnowError;
 
 pub type TaskId = u32;
 pub type Priority = u32;
@@ -10,6 +10,7 @@ pub type Priority = u32;
 #[derive(Serialize, Deserialize, Clone, Debug, Tabled)]
 pub struct Task {
     #[tabled(rename = "ID")]
+    #[serde(skip)]
     id: TaskId,
 
     #[tabled(rename = "Description")]
@@ -95,7 +96,6 @@ impl Task {
     pub fn is_complete(&self) -> bool {
         self.complete
     }
-
 }
 
 // Setters
@@ -112,7 +112,7 @@ impl Task {
 
     /// Sets the task's priority
     pub fn set_priority(&mut self, priority: Priority) {
-        self.priority = pri;
+        self.priority = priority;
     }
 
     /// Sets the task's deadline
@@ -135,7 +135,7 @@ impl Task {
             self.set_priority(priority);
         }
 
-        self.set_deadline(deadline);
+        self.set_deadline(patch.deadline);
 
         if let Some(complete) = patch.complete {
             self.set_complete(complete);
