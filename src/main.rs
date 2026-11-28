@@ -1,21 +1,21 @@
 use clap::Parser;
-use std::env;
+use tabled::{
+    Table,
+    settings::{Alignment, Modify, Panel, Style, object::Rows, themes::BorderCorrection},
+};
 
-mod utils;
-mod domain;
 mod cli;
+mod domain;
+mod utils;
 
-use domain::task::Task;
 use domain::checklist::Checklist;
+use domain::task::Task;
 
 fn main() {
     // Parse cli arguments
-    //let cli = cli::Cli::parse();
-    
+    let cli = cli::Cli::parse();
+
     let data_home = utils::get_data_home().expect("a data home");
 
-    let checklist = Checklist::from_disk(data_home.join("Tarea.json")).unwrap();
-
-    println!("{:#?}", checklist);
+    let mut checklist = Checklist::from_disk(data_home.join("Tarea.json")).unwrap();
 }
-

@@ -37,12 +37,16 @@ enum ChecklistSubcommand {
         long_about = help::checklist::create::LONG_ABOUT,
         after_help = help::checklist::create::AFTER_HELP,
     )]
-    Create { name: String },
+    Create {
+        /// The name of the checklist
+        name: String,
+    },
 
     #[command(
         about = help::checklist::list::ABOUT,
         long_about = help::checklist::list::LONG_ABOUT,
         after_help = help::checklist::list::AFTER_HELP,
+        visible_aliases = ["ls"],
     )]
     List,
 
@@ -51,14 +55,22 @@ enum ChecklistSubcommand {
         long_about = help::checklist::rename::LONG_ABOUT,
         after_help = help::checklist::rename::AFTER_HELP,
     )]
-    Rename { id: ChecklistId, new_name: String },
+    Rename {
+        #[arg(short, long)]
+        id: ChecklistId,
+        new_name: String,
+    },
 
     #[command(
         about = help::checklist::delete::ABOUT,
         long_about = help::checklist::delete::LONG_ABOUT,
         after_help = help::checklist::delete::AFTER_HELP,
+        visible_aliases = ["remove", "del", "rm"],
     )]
-    Delete { id: ChecklistId },
+    Delete {
+        #[arg(short, long)]
+        id: ChecklistId,
+    },
 }
 
 #[derive(Subcommand)]
@@ -68,11 +80,19 @@ enum TaskSubcommand {
         about = help::task::add::ABOUT,
         long_about = help::task::add::LONG_ABOUT,
         after_help = help::task::add::AFTER_HELP,
+        visible_aliases = ["create"],
     )]
     Add {
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long)]
         description: String,
-        checklist: Option<ChecklistId>,
+
+        #[arg(short, long)]
         priority: Option<i32>,
+
+        #[arg(short = 'D', long, value_parser = parse_date)]
         deadline: Option<NaiveDate>,
     },
 
@@ -80,9 +100,11 @@ enum TaskSubcommand {
         about = help::task::list::ABOUT,
         long_about = help::task::list::LONG_ABOUT,
         after_help = help::task::list::AFTER_HELP,
+        visible_aliases = ["ls"],
     )]
     List {
-        checklist: Option<ChecklistId>,
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
         //TODO: print_id: Option<bool>,
         // TODO: Add filter options
     },
@@ -93,9 +115,19 @@ enum TaskSubcommand {
         after_help = help::task::edit::AFTER_HELP,
     )]
     Edit {
-        id: TaskId,
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+
+        #[arg(short, long)]
         description: Option<String>,
+
+        #[arg(short, long)]
         priority: Option<i32>,
+
+        #[arg(short = 'D', long, value_parser = parse_date)]
         deadline: Option<NaiveDate>,
     },
 
@@ -103,10 +135,27 @@ enum TaskSubcommand {
         about = help::task::move_::ABOUT,
         long_about = help::task::move_::LONG_ABOUT,
         after_help = help::task::move_::AFTER_HELP,
+        visible_aliases = ["mv"],
     )]
     Move {
-        id: TaskId,
-        new_checklist: ChecklistId,
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+
+        #[arg(
+            short = 's',
+            long = "source",
+            visible_alias = "from",
+            value_name = "CURRENT CHECKLIST ID"
+        )]
+        checklist_id: ChecklistId,
+
+        #[arg(
+            short = 'd',
+            long = "dest",
+            visible_alias = "to",
+            value_name = "NEW CHECKLIST ID"
+        )]
+        new_checklist_id: ChecklistId,
     },
 
     #[command(
@@ -114,28 +163,53 @@ enum TaskSubcommand {
         long_about = help::task::check::LONG_ABOUT,
         after_help = help::task::check::AFTER_HELP,
     )]
-    Check { id: TaskId },
+    Check {
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+    },
 
     #[command(
         about = help::task::uncheck::ABOUT,
         long_about = help::task::uncheck::LONG_ABOUT,
         after_help = help::task::uncheck::AFTER_HELP,
     )]
-    Uncheck { id: TaskId },
+    Uncheck {
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+    },
 
     #[command(
         about = help::task::toggle::ABOUT,
         long_about = help::task::toggle::LONG_ABOUT,
         after_help = help::task::toggle::AFTER_HELP,
     )]
-    Toggle { id: TaskId },
+    Toggle {
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+    },
 
     #[command(
         about = help::task::delete::ABOUT,
         long_about = help::task::delete::LONG_ABOUT,
         after_help = help::task::delete::AFTER_HELP,
+        visible_aliases = ["remove", "del", "rm"],
     )]
-    Delete { id: TaskId },
+    Delete {
+        #[arg(short, long = "checklist", value_name = "CHECKLIST ID")]
+        checklist_id: ChecklistId,
+
+        #[arg(short, long = "task", value_name = "TASK ID")]
+        task_id: TaskId,
+    },
 }
 
 fn parse_date(s: &str) -> Result<NaiveDate, String> {

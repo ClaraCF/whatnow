@@ -58,6 +58,6 @@ pub mod toggle {
 // Delete subcommand
 pub mod delete {
     pub const ABOUT: &str = "Delete a task";
-    pub const LONG_ABOUT: &str = "Delete a task by its ID. Fails if the ID is invalid.";
+    pub const LONG_ABOUT: &str = "Delete a task by its ID. Fails if the ID is invalid.\nNOTE: Deleting a task updates all the IDs of the tasks after the one you deleted. Be careful when deleting multiple tasks without printing the checklist again. Always double check the current status of the checklist before deleting, or else you may delete a task you didn't mean to.";
     pub const AFTER_HELP: &str = "Examples:"; // TODO: Write an example
 }
