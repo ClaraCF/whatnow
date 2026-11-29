@@ -66,7 +66,7 @@ impl App {
     fn save_checklists(&self) -> Result<(), WhatnowError> {
         for c in self.checklists.iter() {
             match c.write_to_disk(&self.data_home) {
-                Ok(_) => {},
+                Ok(_) => {}
                 Err(_) => return Err(WhatnowError::IOError),
             }
         }
@@ -98,7 +98,7 @@ impl App {
                 new_name,
             } => {
                 if let Some(checklist) = self.checklist_by_id(*checklist_id) {
-                    checklist.clone().set_name(new_name);
+                    checklist.set_name(new_name);
                 } else {
                     return Err(WhatnowError::ChecklistNotFound);
                 }
@@ -217,7 +217,6 @@ impl App {
                 if let Some(checklist) = self.checklist_by_id(*checklist_id) {
                     if let Some(task) = checklist.task_by_id_mut(*task_id) {
                         task.set_complete(!task.is_complete());
-                        println!("[DEBUG] {:#?}", task);
                     } else {
                         return Err(WhatnowError::TaskNotFound);
                     }
@@ -282,7 +281,12 @@ impl App {
                 self.checklists[i].set_id(checklist_id - 1);
             }
 
-            Some(self.checklists.remove(index))
+            let removed: Checklist = self.checklists.remove(index);
+            if removed.remove_from_disk(&self.data_home).is_ok() {
+                Some(removed)
+            } else {
+                None
+            }
         } else {
             None
         }

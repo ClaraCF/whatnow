@@ -1,15 +1,12 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs, path::{Path, PathBuf},
+    fs,
+    path::{Path, PathBuf},
 };
 use tabled::{
     Table, Tabled,
-    settings::{
-        Alignment, Color, Modify, Panel, Style,
-        object::Rows,
-        themes::BorderCorrection,
-    },
+    settings::{Alignment, Color, Modify, Panel, Style, object::Rows, themes::BorderCorrection},
 };
 
 use crate::core::task::{Priority, TaskId};
@@ -74,6 +71,15 @@ impl Checklist {
 
         fs::write(&path, json)
             .with_context(|| format!("failed to write checklist to {}", path.display()))?;
+
+        Ok(())
+    }
+
+    /// Removes the checklist from dir_path/hex(name).json
+    pub fn remove_from_disk(&self, dir_path: &Path) -> Result<()> {
+        let path = dir_path.join(format!("{}.json", hex::encode(self.name.clone())));
+        fs::remove_file(&path)
+            .with_context(|| format!("failed to remove file {}", path.display()))?;
 
         Ok(())
     }
@@ -197,11 +203,3 @@ impl Checklist {
         println!("{}", table);
     }
 }
-
-
-
-
-
-
-
-
