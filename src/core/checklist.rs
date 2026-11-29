@@ -12,7 +12,7 @@ use tabled::{
     },
 };
 
-use crate::core::task::TaskId;
+use crate::core::task::{Priority, TaskId};
 
 use super::task::Task;
 
@@ -53,15 +53,21 @@ impl Checklist {
             }
         };
 
-        match serde_json::from_str(&raw) {
-            Ok(checklist) => Ok(checklist),
-            Err(e) => Err(e.into()),
+        let mut checklist: Checklist = serde_json::from_str(&raw)?;
+
+        let tasks: Vec<Task> = checklist.tasks.clone();
+        checklist.tasks = vec![];
+
+        for task in tasks.iter() {
+            checklist.add_task(task.clone());
         }
+
+        Ok(checklist)
     }
 
-    /// Writes the checklist to dir_path/name.json
+    /// Writes the checklist to dir_path/hex(name).json
     pub fn write_to_disk(&self, dir_path: &Path) -> Result<()> {
-        let path = dir_path.join(format!("{}.json", self.name));
+        let path = dir_path.join(format!("{}.json", hex::encode(self.name.clone())));
 
         let json =
             serde_json::to_string_pretty(self).context("failed to serialize tasks to JSON")?;
@@ -191,6 +197,8 @@ impl Checklist {
         println!("{}", table);
     }
 }
+
+
 
 
 

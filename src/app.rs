@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use crate::{
     cli::{
         self,
@@ -8,29 +10,68 @@ use crate::{
         error::WhatnowError,
         task::{Task, UpdateTask},
     },
+    utils,
 };
 use cli::command::Command;
 use tabled::{Table, settings::Style};
 
 #[derive(Clone)]
 pub struct App {
+    config_home: PathBuf,
+    data_home: PathBuf,
     checklists: Vec<Checklist>,
 }
 
 impl App {
-    pub fn new() -> App {
-        App { checklists: vec![] }
+    pub fn new(config_home: PathBuf, data_home: PathBuf) -> App {
+        App {
+            config_home,
+            data_home,
+            checklists: vec![],
+        }
     }
 
     pub fn run(&mut self, cli: cli::Cli) -> Result<(), WhatnowError> {
         // Load all checklists from the disk
+        self.load_checklists()?;
 
         match &cli.command {
             Command::Checklist { subcommand } => self.execute_checklist_command(subcommand),
             Command::Task { subcommand } => self.execute_task_command(subcommand),
-        }
+        }?;
 
         // Save all checklists to the disk
+        self.save_checklists()?;
+
+        Ok(())
+    }
+
+    fn load_checklists(&mut self) -> Result<(), WhatnowError> {
+        let path = Path::new(&self.data_home);
+        if let Ok(files) = utils::list_files(path) {
+            for f in files.iter() {
+                if let Ok(checklist) = Checklist::from_disk(f.clone()) {
+                    self.add_checklist(checklist);
+                } else {
+                    return Err(WhatnowError::IOError);
+                }
+            }
+        } else {
+            return Err(WhatnowError::IOError);
+        }
+
+        Ok(())
+    }
+
+    fn save_checklists(&self) -> Result<(), WhatnowError> {
+        for c in self.checklists.iter() {
+            match c.write_to_disk(&self.data_home) {
+                Ok(_) => {},
+                Err(_) => return Err(WhatnowError::IOError),
+            }
+        }
+
+        Ok(())
     }
 
     fn execute_checklist_command(
@@ -143,7 +184,7 @@ impl App {
                 checklist_id,
                 task_id,
             } => {
-                if let Some(checklist) = self.clone().checklist_by_id(*checklist_id) {
+                if let Some(checklist) = self.checklist_by_id(*checklist_id) {
                     if let Some(task) = checklist.task_by_id_mut(*task_id) {
                         task.set_complete(true);
                     } else {
@@ -158,7 +199,7 @@ impl App {
                 checklist_id,
                 task_id,
             } => {
-                if let Some(checklist) = self.clone().checklist_by_id(*checklist_id) {
+                if let Some(checklist) = self.checklist_by_id(*checklist_id) {
                     if let Some(task) = checklist.task_by_id_mut(*task_id) {
                         task.set_complete(false);
                     } else {
@@ -173,9 +214,10 @@ impl App {
                 checklist_id,
                 task_id,
             } => {
-                if let Some(checklist) = self.clone().checklist_by_id(*checklist_id) {
+                if let Some(checklist) = self.checklist_by_id(*checklist_id) {
                     if let Some(task) = checklist.task_by_id_mut(*task_id) {
                         task.set_complete(!task.is_complete());
+                        println!("[DEBUG] {:#?}", task);
                     } else {
                         return Err(WhatnowError::TaskNotFound);
                     }
@@ -188,7 +230,7 @@ impl App {
                 checklist_id,
                 task_id,
             } => {
-                if let Some(checklist) = self.clone().checklist_by_id(*checklist_id) {
+                if let Some(checklist) = self.checklist_by_id(*checklist_id) {
                     if checklist.task_by_id(*task_id).is_none() {
                         return Err(WhatnowError::TaskNotFound);
                     }

@@ -4,4 +4,5 @@ pub enum WhatnowError {
     ChecklistNotFound,
     TaskAlreadyExists,
     TaskNotFound,
+    IOError,
 }
