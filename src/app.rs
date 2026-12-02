@@ -5,7 +5,7 @@ use crate::{
         self,
         command::{ChecklistSubcommand, TaskSubcommand},
     },
-    core::{
+    model::{
         checklist::{Checklist, ChecklistId},
         error::WhatnowError,
         task::{Task, UpdateTask},

@@ -1,8 +1,8 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use clap::{Parser, Subcommand};
 
-use crate::core::checklist::ChecklistId;
-use crate::core::task::{Priority, TaskId};
+use crate::model::checklist::ChecklistId;
+use crate::model::task::{Priority, TaskId};
 
 use super::help;
 
@@ -93,7 +93,7 @@ pub enum TaskSubcommand {
         priority: Option<Priority>,
 
         #[arg(short = 'D', long, value_parser = parse_date)]
-        deadline: Option<NaiveDate>,
+        deadline: Option<Date>,
     },
 
     #[command(
@@ -128,7 +128,7 @@ pub enum TaskSubcommand {
         priority: Option<Priority>,
 
         #[arg(short = 'D', long, value_parser = parse_date)]
-        deadline: Option<NaiveDate>,
+        deadline: Option<Date>,
     },
 
     #[command(
@@ -212,6 +212,6 @@ pub enum TaskSubcommand {
     },
 }
 
-fn parse_date(s: &str) -> Result<NaiveDate, String> {
-    NaiveDate::parse_from_str(s, "%d-%m-%Y").map_err(|e| format!("expected DD-MM-YYYY ({e})"))
+fn parse_date(s: &str) -> Result<Date, String> {
+    Date::strptime("%d-%m-%Y", s).map_err(|e| format!("expected DD-MM-YYYY ({e})"))
 }

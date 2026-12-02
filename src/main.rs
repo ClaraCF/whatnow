@@ -1,10 +1,10 @@
 use clap::Parser;
 
-use crate::core::error::WhatnowError;
+use crate::model::error::WhatnowError;
 
 mod app;
 mod cli;
-mod core;
+mod model;
 mod utils;
 
 fn main() -> Result<(), WhatnowError> {
