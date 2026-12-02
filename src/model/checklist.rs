@@ -9,7 +9,7 @@ use tabled::{
     settings::{Alignment, Color, Modify, Panel, Style, object::Rows, themes::BorderCorrection},
 };
 
-use crate::core::task::{Priority, TaskId};
+use crate::model::task::{Priority, TaskId};
 
 use super::task::Task;
 

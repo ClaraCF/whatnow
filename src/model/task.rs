@@ -1,8 +1,8 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use tabled::{Tabled, derive::display};
 
-use crate::core::error::WhatnowError;
+use crate::model::error::WhatnowError;
 
 pub type TaskId = u32;
 pub type Priority = u32;
@@ -20,7 +20,7 @@ pub struct Task {
     priority: Priority,
 
     #[tabled(rename = "Deadline", display("display::option", "N/A"))]
-    deadline: Option<NaiveDate>,
+    deadline: Option<Date>,
 
     #[tabled(skip)]
     complete: bool,
@@ -30,7 +30,7 @@ pub struct Task {
 pub struct UpdateTask {
     pub description: Option<String>,
     pub priority: Option<u32>,
-    pub deadline: Option<NaiveDate>,
+    pub deadline: Option<Date>,
     pub complete: Option<bool>,
 }
 
@@ -41,7 +41,7 @@ impl Task {
         id: TaskId,
         description: &str,
         priority: Option<u32>,
-        deadline: Option<NaiveDate>,
+        deadline: Option<Date>,
     ) -> Task {
         Task {
             id,
@@ -88,7 +88,7 @@ impl Task {
     }
 
     /// Returns the deadline of the task, if any
-    pub fn deadline(&self) -> Option<NaiveDate> {
+    pub fn deadline(&self) -> Option<Date> {
         self.deadline
     }
 
@@ -116,7 +116,7 @@ impl Task {
     }
 
     /// Sets the task's deadline
-    pub fn set_deadline(&mut self, deadline: Option<NaiveDate>) {
+    pub fn set_deadline(&mut self, deadline: Option<Date>) {
         self.deadline = deadline;
     }
 
