@@ -1,15 +1,12 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, io, path::PathBuf};
 use tabled::{
     Table, Tabled,
     settings::{Alignment, Color, Modify, Panel, Style, object::Rows, themes::BorderCorrection},
 };
 
-use crate::model::task::{Priority, TaskId};
+use crate::{model::task::TaskId, utils};
 
 use super::task::Task;
 
@@ -26,31 +23,44 @@ pub struct Checklist {
     tasks: Vec<Task>,
 }
 
-#[derive(Debug, Clone)]
 pub struct UpdateChecklist {
     pub name: Option<String>,
 }
 
-impl Checklist {
-    /// Create a new checklist
-    pub fn new(id: ChecklistId, name: &str) -> Checklist {
-        Checklist {
-            id,
-            name: String::from(name),
-            tasks: vec![],
+pub struct ChecklistStore {
+    data_dir: PathBuf,
+}
+
+impl ChecklistStore {
+    pub fn new(data_dir: impl Into<PathBuf>) -> ChecklistStore {
+        ChecklistStore {
+            data_dir: data_dir.into(),
         }
     }
 
-    /// Returns a checklist read from disk
-    pub fn from_disk(path: PathBuf) -> Result<Checklist> {
-        let raw = match fs::read_to_string(path) {
-            Ok(content) => content,
-            Err(e) => {
-                return Err(e.into());
-            }
-        };
+    /// Returns all checklists on the disk
+    pub fn load_all(&self) -> Vec<Checklist> {
+        let mut checklists: Vec<Checklist> = vec![];
 
-        let mut checklist: Checklist = serde_json::from_str(&raw)?;
+        if let Ok(files) = utils::list_files(&self.data_dir) {
+            for (id, file) in files.iter().enumerate() {
+                if let Ok(mut checklist) = self.load(file) {
+                    checklist.set_id(id as ChecklistId);
+                    checklists.push(checklist);
+                }
+            }
+        }
+
+        checklists
+    }
+
+    /// Returns a checklist read from disk
+    pub fn load(&self, path: &PathBuf) -> Result<Checklist> {
+        let raw = fs::read_to_string(path)
+            .with_context(|| format!("Failed to read from {}", path.display()))?;
+
+        let mut checklist: Checklist = serde_json::from_str(&raw)
+            .with_context(|| "failed to deserialize Checklist from JSON")?;
 
         let tasks: Vec<Task> = checklist.tasks.clone();
         checklist.tasks = vec![];
@@ -63,25 +73,40 @@ impl Checklist {
     }
 
     /// Writes the checklist to dir_path/hex(name).json
-    pub fn write_to_disk(&self, dir_path: &Path) -> Result<()> {
-        let path = dir_path.join(format!("{}.json", hex::encode(self.name.clone())));
+    pub fn save(&self, checklist: &Checklist) -> Result<()> {
+        let path = self.file_path(&checklist.name);
 
-        let json =
-            serde_json::to_string_pretty(self).context("failed to serialize tasks to JSON")?;
+        let json = serde_json::to_string_pretty(checklist)
+            .with_context(|| "Failed to serialize Checklist to JSON")?;
 
-        fs::write(&path, json)
-            .with_context(|| format!("failed to write checklist to {}", path.display()))?;
+        fs::write(&path, json).with_context(|| format!("Failed to write to {}", path.display()))?;
 
         Ok(())
     }
 
     /// Removes the checklist from dir_path/hex(name).json
-    pub fn remove_from_disk(&self, dir_path: &Path) -> Result<()> {
-        let path = dir_path.join(format!("{}.json", hex::encode(self.name.clone())));
-        fs::remove_file(&path)
-            .with_context(|| format!("failed to remove file {}", path.display()))?;
+    pub fn remove(&self, checklist: &Checklist) -> io::Result<()> {
+        let path = self.file_path(&checklist.name);
+
+        let _ =
+            fs::remove_file(&path).with_context(|| format!("Failed to remove {}", path.display()));
 
         Ok(())
+    }
+
+    fn file_path(&self, name: &str) -> PathBuf {
+        self.data_dir.join(format!("{}.json", hex::encode(name)))
+    }
+}
+
+impl Checklist {
+    /// Create a new checklist
+    pub fn new(id: ChecklistId, name: &str) -> Checklist {
+        Checklist {
+            id,
+            name: String::from(name),
+            tasks: vec![],
+        }
     }
 }
 
@@ -201,5 +226,11 @@ impl Checklist {
         }
 
         println!("{}", table);
+    }
+}
+
+impl AsMut<Checklist> for Checklist {
+    fn as_mut(&mut self) -> &mut Checklist {
+        self
     }
 }

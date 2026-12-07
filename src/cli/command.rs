@@ -1,5 +1,5 @@
-use jiff::civil::Date;
 use clap::{Parser, Subcommand};
+use jiff::civil::Date;
 
 use crate::model::checklist::ChecklistId;
 use crate::model::task::{Priority, TaskId};
