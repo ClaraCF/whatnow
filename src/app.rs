@@ -13,6 +13,15 @@ use crate::{
 };
 use cli::command::Command;
 use tabled::{Table, settings::Style};
+use anyhow::Result;
+
+mod checklist;
+mod task;
+
+enum Outcome {
+    Unchanged,
+    Changed(Vec<ChecklistId>),
+}
 
 pub struct App {
     //config_home: PathBuf,
@@ -30,269 +39,19 @@ impl App {
         }
     }
 
-    pub fn run(&mut self, cli: cli::Cli) -> Result<(), WhatnowError> {
+    pub fn run(&mut self, cli: cli::Cli) -> Result<()> {
         // Load all checklists from the disk
         self.checklists = self.checklist_store.load_all();
 
-        match &cli.command {
-            Command::Checklist { subcommand } => self.execute_checklist_command(subcommand),
-            Command::Task { subcommand } => self.execute_task_command(subcommand),
+        let outcome = match &cli.command {
+            Command::Checklist { subcommand } => self.handle_checklist(subcommand),
+            Command::Task { subcommand } => self.handle_task(subcommand),
         }?;
 
-        Ok(())
-    }
-
-    fn execute_checklist_command(
-        &mut self,
-        subcommand: &ChecklistSubcommand,
-    ) -> Result<(), WhatnowError> {
-        match subcommand {
-            ChecklistSubcommand::Create { name } => {
-                // TODO: Implement a checklist_exists() method
-                if !self.checklist_by_name(name).is_err() {
-                    return Err(WhatnowError::ChecklistAlreadyExists);
-                }
-
-                self.add_checklist(Checklist::new(0, name));
-            }
-
-            ChecklistSubcommand::List => {
-                if self.checklists.is_empty() {
-                    println!(
-                        "There are no checklists. To create one, try `whatnow help checklist create`."
-                    );
-                } else {
-                    self.print_checklists();
-                }
-            }
-
-            ChecklistSubcommand::Rename {
-                checklist_id,
-                new_name,
-            } => {
-                // TODO: Implement a checklist_exists() method
-                if !self.checklist_by_name(new_name).is_err() {
-                    return Err(WhatnowError::ChecklistAlreadyExists);
-                }
-
-                // TODO: Implement a non-trash solution
-                // Could be done by calling the already existing
-                // ChecklistSubcommand::Create and Delete arms
-                let id: ChecklistId;
-                let name: String;
-
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    id = checklist.id();
-                    name = checklist.name();
-                    checklist.set_name(new_name);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // Remove the precious one from the disk
-                let _ = self.checklist_store.remove(&Checklist::new(id, &name));
-
-                // Add the new one to the disk
-                let _ = self.checklist_store.save(&Checklist::new(id, new_name));
-                }
-
-            ChecklistSubcommand::Delete { checklist_id } => {
-                // TODO: Implement a checklist_exists() method
-                if self.checklist_by_id(*checklist_id).is_err() {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                self.remove_checklist(*checklist_id);
-            }
-        }
-
-        Ok(())
-    }
-
-    fn execute_task_command(&mut self, subcommand: &TaskSubcommand) -> Result<(), WhatnowError> {
-        match subcommand {
-            TaskSubcommand::Add {
-                checklist_id,
-                description,
-                priority,
-                deadline,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    checklist.add_task(Task::new(0, description, *priority, *deadline));
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::List { checklist_id } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    checklist.print_checklist();
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::Edit {
-                checklist_id,
-                task_id,
-                description,
-                priority,
-                deadline,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    if let Some(task) = checklist.task_by_id_mut(*task_id) {
-                        let patch = UpdateTask {
-                            description: description.clone(),
-                            priority: *priority,
-                            deadline: *deadline,
-                            complete: Some(task.is_complete()),
-                        };
-                        task.update(patch);
-                    } else {
-                        return Err(WhatnowError::TaskNotFound);
-                    }
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::Move {
-                task_id,
-                checklist_id,
-                new_checklist_id,
-            } => {
-                if *checklist_id == *new_checklist_id {
-                    return Err(WhatnowError::ChecklistsAreTheSame);
-                }
-
-                let task = self.checklist_by_id(*checklist_id)?
-                    .remove_task(*task_id)
-                    .ok_or(WhatnowError::TaskNotFound)?;
-
-                self.checklist_by_id(*new_checklist_id)?.add_task(task);
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*new_checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-
-            TaskSubcommand::Check {
-                checklist_id,
-                task_id,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    if let Some(task) = checklist.task_by_id_mut(*task_id) {
-                        task.set_complete(true);
-                    } else {
-                        return Err(WhatnowError::TaskNotFound);
-                    }
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::Uncheck {
-                checklist_id,
-                task_id,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    if let Some(task) = checklist.task_by_id_mut(*task_id) {
-                        task.set_complete(false);
-                    } else {
-                        return Err(WhatnowError::TaskNotFound);
-                    }
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::Toggle {
-                checklist_id,
-                task_id,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    if let Some(task) = checklist.task_by_id_mut(*task_id) {
-                        task.set_complete(!task.is_complete());
-                    } else {
-                        return Err(WhatnowError::TaskNotFound);
-                    }
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-            }
-
-            TaskSubcommand::Delete {
-                checklist_id,
-                task_id,
-            } => {
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id) {
-                    if checklist.task_by_id(*task_id).is_none() {
-                        return Err(WhatnowError::TaskNotFound);
-                    }
-                    checklist.remove_task(*task_id);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
-                }
-
-                // TODO: I will kill myself
-                if let Ok(checklist) = self.checklist_by_id(*checklist_id).cloned() {
-                    // Save changes to the disk
-                    let _ = self.checklist_store.save(&checklist);
-                } else {
-                    return Err(WhatnowError::ChecklistNotFound);
+        if let Outcome::Changed(ids) = outcome {
+            for id in ids {
+                if let Some(checklist) = self.checklists.iter().find(|c| c.id() == id) {
+                    self.checklist_store.save(checklist)?;
                 }
             }
         }
